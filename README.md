@@ -23,8 +23,6 @@ Prism Rush is an exciting arcade game where you control a ball using the arrow k
 ## 🛠️ Built With
 
 - HTML
-- CSS
-- JavaScript
 
 ## 🚀 Goal
 
