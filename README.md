@@ -1,4 +1,4 @@
-# 🎮 RAZERS RUSH
+# 🎮 QUADRIPLE-RUSH
 
 ### ⚡ A colorful arcade game of precision, reflexes and speed!
 
