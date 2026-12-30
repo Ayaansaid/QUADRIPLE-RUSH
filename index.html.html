@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Prism Rush</title>
+<meta name="ayaan:search" content="Prism Rush is a colorful 3D tunnel arcade game. The player spins a glowing orb through gaps in oncoming walls, chaining perfect passes for combo points. Neon rainbow look, playable by touch or arrow keys.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#16083a;--ink:#fff;--pink:#ff3d9a;--sun:#ffd23f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:Fredoka,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;display:block}
+#hud{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top,0px) + 14px) 18px;display:flex;justify-content:space-between;font-size:20px;pointer-events:none;text-shadow:0 2px 8px #000}
+#score{font-size:44px;font-weight:700;line-height:1}
+#pop{position:fixed;top:24%;width:100%;text-align:center;font-size:34px;font-weight:700;color:var(--sun);pointer-events:none;text-shadow:0 0 16px var(--pink)}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(22,8,58,.55)}
+h1{margin:0;font-size:clamp(52px,15vw,110px);line-height:.95;text-shadow:0 6px 0 var(--pink),0 12px 0 #5b2bd6}
+p{max-width:30ch;font-size:19px}
+button{font:700 24px Fredoka,system-ui,sans-serif;border:0;border-radius:40px;padding:14px 44px;background:var(--sun);color:#2a0b55;box-shadow:0 6px 0 #c98a00;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:4px}
+#gear{position:fixed;z-index:3;right:14px;top:calc(env(safe-area-inset-top,0px) + 12px);font-size:18px;padding:8px 18px}
+#best{margin-right:100px}
+#gear{display:none}
+h1,h2,#score,#pop{font-family:Bungee,Fredoka,system-ui,sans-serif;font-weight:400;letter-spacing:.02em}
+#menu h1{color:#fff;-webkit-text-stroke:2px #16083a;text-shadow:0 0 18px #3df5ff,0 5px 0 #ff3d9a,0 10px 0 #5b2bd6}
+h2{color:var(--sun);text-shadow:0 4px 0 var(--pink)}
+#menu p{font-size:22px;font-weight:700;line-height:1.35;text-shadow:0 2px 8px #000}
+#open{margin-bottom:18px}
+#panel{position:fixed;inset:0;z-index:4;display:none;overflow:auto;touch-action:pan-y;background:rgba(22,8,58,.96);text-align:center;padding:calc(env(safe-area-inset-top,0px) + 24px) 20px 30px}
+#panel h2{margin:12px 0}
+.row{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;max-width:420px;margin:0 auto 18px}
+.row button{font-size:17px;padding:10px 18px}
+.row button[aria-pressed=false]{background:#5b4a86;color:#fff;box-shadow:0 6px 0 #352660}
+.row button[aria-pressed=true]{background:var(--sun)}
+.row button:disabled{opacity:.45;cursor:default}
+</style>
+</head>
+<body>
+<div id="hud"><div><div id="score">0</div><div id="combo"></div></div><div id="best"></div></div>
+<div id="pop"></div>
+<button id="gear">Menu</button>
+<div id="panel">
+<h2>Settings</h2>
+<div class="row"><button id="s-music"></button><button id="s-sfx"></button><button id="s-vib"></button><button id="s-shake"></button></div>
+<h2>Skins</h2>
+<div class="row" id="skins"></div>
+<div class="row"><button id="resume">Back</button><button id="quit">Restart</button></div>
+</div>
+<div id="menu">
+<h1 id="title">Prism<br>Rush</h1>
+<p id="msg">Spin. Dodge. Shine.<br>Hold left or right (or use arrow keys) to fly through the gaps.<br>Legend challenge: score 67,000.</p>
+<button id="open">Menu and skins</button>
+<button id="play">Play</button>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),TAU=Math.PI*2;
+let best=0;try{best=+localStorage.getItem('prism-best')||0}catch(e){}
+const scene=new THREE.Scene();scene.fog=new THREE.Fog(0x16083a,25,95);
+const cam=new THREE.PerspectiveCamera(70,1,.1,200);cam.position.set(0,0,8);
+const ren=new THREE.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.setClearColor(0x16083a);
+document.body.prepend(ren.domElement);
+function size(){const w=innerWidth,h=innerHeight;ren.setSize(w,h);cam.aspect=w/h;cam.fov=w<h?86:66;cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+const col=h=>new THREE.Color().setHSL(h%1,.95,.6);
+const basic=o=>new THREE.MeshBasicMaterial(o);
+
+const rings=[];for(let i=0;i<24;i++){const m=new THREE.Mesh(new THREE.TorusGeometry(5.2,.07,6,6),basic({color:col(i/12)}));m.position.z=-i*4;scene.add(m);rings.push(m)}
+const stars=[];for(let i=0;i<900;i++){const a=Math.random()*TAU,r=6+Math.random()*14;stars.push(Math.cos(a)*r,Math.sin(a)*r,-Math.random()*95)}
+const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(stars,3));
+const sky=new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:.12}));scene.add(sky);
+const orb=new THREE.Mesh(new THREE.IcosahedronGeometry(.42,1),basic({color:0xffffff}));
+orb.add(new THREE.Mesh(new THREE.IcosahedronGeometry(.62,1),basic({color:0xffd23f,wireframe:true})));scene.add(orb);
+
+let walls=[],bits=[],on=false,angle=-Math.PI/2,dir=0,score=0,combo=0,speed=16,passed=0,lastGap=angle,shake=0,overAt=0,ac;
+const cfg={music:true,sfx:true,vib:true,shake:true,skin:0};
+try{Object.assign(cfg,JSON.parse(localStorage.getItem('prism-cfg')))}catch(e){}
+const save=()=>{try{localStorage.setItem('prism-cfg',JSON.stringify(cfg))}catch(e){}};
+let paused=false,step=0,next=0;
+function audio(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}}
+// original chiptune loop
+const lead=[76,0,79,81,79,0,76,72,74,0,76,79,76,74,72,0,69,0,72,76,74,0,72,69,71,72,74,0,79,0,74,0],bass=[48,45,41,43];
+function note(m,at,d,type,vol){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=440*Math.pow(2,(m-69)/12);g.gain.setValueAtTime(vol,at);g.gain.exponentialRampToValueAtTime(.001,at+d);o.connect(g).connect(ac.destination);o.start(at);o.stop(at+d)}
+const GOAL=67000;
+let noise;
+function kick(at){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(150,at);o.frequency.exponentialRampToValueAtTime(45,at+.12);g.gain.setValueAtTime(.35,at);g.gain.exponentialRampToValueAtTime(.001,at+.18);o.connect(g).connect(ac.destination);o.start(at);o.stop(at+.2)}
+function hit(at,d,vol,freq){if(!noise){noise=ac.createBuffer(1,ac.sampleRate/4,ac.sampleRate);const a=noise.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1}
+ const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noise;f.type='highpass';f.frequency.value=freq;g.gain.setValueAtTime(vol,at);g.gain.exponentialRampToValueAtTime(.001,at+d);s.connect(f).connect(g).connect(ac.destination);s.start(at);s.stop(at+d)}
+function drums(at){const i=step%8;if(i===0||i===4||i===5)kick(at);if(i===2||i===6)hit(at,.14,.16,1500);hit(at,.04,.05,7000);hit(at+.105,.03,.03,8000)}
+setInterval(()=>{if(!ac||!cfg.music||document.hidden)return;if(next<ac.currentTime)next=ac.currentTime+.05;
+ while(next<ac.currentTime+.25){const n=lead[step%32];drums(next);if(n)note(n,next,.28,'square',.035);if(step%2==0)note(bass[Math.floor(step/8)%4]+(step%4?12:0),next,.3,'triangle',.11);step++;next+=.21}},80);
+function beep(f,d=.1,type='triangle'){if(!ac||!cfg.sfx)return;const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.12,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
+function addWall(z){
+ const width=Math.max(.95,2.1-passed*.025);
+ lastGap+=(Math.random()<.5?-1:1)*(.5+Math.random()*1.3);
+ const color=col(passed*.07+Math.random()*.1);
+ const w=new THREE.Mesh(new THREE.RingGeometry(1.3,5,48,1,lastGap+width/2,TAU-width),basic({color,transparent:true,opacity:.82,side:THREE.DoubleSide}));
+ const gem=new THREE.Mesh(new THREE.OctahedronGeometry(.35),basic({color:0xffd23f}));
+ gem.position.set(Math.cos(lastGap)*3,Math.sin(lastGap)*3,0);w.add(gem);
+ w.position.z=z;w.userData={gap:lastGap,width,done:false,gem};scene.add(w);walls.push(w)}
+function burst(color,n){for(let i=0;i<n;i++){const m=new THREE.Mesh(new THREE.TetrahedronGeometry(.18),basic({color}));m.position.copy(orb.position);m.userData={v:new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(14),life:.7};scene.add(m);bits.push(m)}}
+function drop(o){scene.remove(o);o.traverse(c=>{if(c.geometry){c.geometry.dispose();c.material.dispose()}})}
+let popT;function pop(t){$('pop').textContent=t;clearTimeout(popT);popT=setTimeout(()=>$('pop').textContent='',700)}
+function hud(){$('score').textContent=score;$('combo').textContent=combo>1?'Combo x'+Math.min(combo,8):'';$('best').textContent='Best '+best}
+function start(){
+ audio();paused=false;$('panel').style.display='none';
+ walls.forEach(drop);walls=[];score=combo=passed=0;speed=16;angle=lastGap=-Math.PI/2;dir=0;
+ for(let i=0;i<5;i++)addWall(-30-i*18);
+ on=true;$('menu').style.display='none';$('gear').style.display='block';hud()}
+function end(){
+ on=false;$('gear').style.display='none';shake=.6;if(cfg.vib&&navigator.vibrate)navigator.vibrate(150);overAt=performance.now();burst(0xff3d9a,50);beep(90,.5,'sawtooth');
+ const rec=score>best;if(rec){best=score;try{localStorage.setItem('prism-best',best)}catch(e){}}
+ hud();$('title').innerHTML=rec?'New<br>record!':'Smashed!';
+ $('msg').textContent=score+' points, '+passed+' walls cleared. '+(rec?'You’re on fire. Go even higher!':'Just '+(best-score+1)+' more to beat your record!')+(best>=GOAL?' You are a Legend.':' Legend score: 67,000.');
+ $('play').textContent='Play again';setTimeout(()=>{if(!on)$('menu').style.display='flex'},600)}
+$('play').onclick=start;
+const held=new Map();
+const steer=()=>{dir=[...held.values()].pop()||0};
+addEventListener('pointerdown',e=>{if(on&&!paused&&e.target.tagName!=='BUTTON'){held.set(e.pointerId,e.clientX<innerWidth/2?-1:1);steer()}});
+['pointerup','pointercancel'].forEach(n=>addEventListener(n,e=>{held.delete(e.pointerId);steer()}));
+const keys={ArrowLeft:-1,a:-1,ArrowRight:1,d:1};
+addEventListener('keydown',e=>{if(keys[e.key]){held.set(e.key,keys[e.key]);steer()}else if((e.key===' '||e.key==='Enter')&&!on&&!paused&&performance.now()-overAt>700&&e.target.tagName!=='BUTTON')start()});
+addEventListener('keyup',e=>{held.delete(e.key);steer()});
+addEventListener('blur',()=>{held.clear();dir=0});
+
+let last=performance.now(),t=0;
+function loop(now){
+ const dt=paused?0:Math.min((now-last)/1000,.04);last=now;t+=dt;
+ const v=on?speed:6;
+ angle+=dir*3.8*dt;
+ orb.position.set(Math.cos(angle)*3,Math.sin(angle)*3,0);orb.rotation.x+=dt*5;orb.rotation.y+=dt*3;
+ rings.forEach((r,i)=>{r.position.z+=v*dt;if(r.position.z>8)r.position.z-=96;r.rotation.z=t*.3+i*.12;r.material.color.copy(col(i/12+t*.08))});
+ sky.rotation.z+=dt*.05;
+ for(const w of walls){
+  w.position.z+=v*dt*(on?1:0);const u=w.userData;u.gem.rotation.y+=dt*4;
+  if(on&&!u.done&&w.position.z>=0){
+   const off=Math.abs(Math.atan2(Math.sin(angle-u.gap),Math.cos(angle-u.gap)));
+   if(off>u.width/2-.08){end();break}
+   u.done=true;passed++;u.gem.visible=false;
+   const perfect=off<.2;combo=perfect?combo+1:0;
+   const gain=perfect?10*Math.min(combo,8):5;score+=gain;
+   speed=Math.min(34,speed+.45);
+   if(score>=GOAL&&score-gain<GOAL)setTimeout(()=>pop('LEGEND! 67,000!'),50);
+   pop(perfect?(cfg.skin===1?'Six seven! +':'Perfect! +')+gain:'+'+gain);burst(perfect?0xffd23f:0x3df5ff,perfect?18:6);
+   beep(perfect?440*Math.pow(2,Math.min(combo,12)/12):330);hud()}
+ }
+ while(on&&walls.length&&walls[0].position.z>7){drop(walls.shift());addWall(walls[walls.length-1].position.z-18)}
+ bits=bits.filter(b=>{b.userData.life-=dt;b.position.addScaledVector(b.userData.v,dt);b.scale.setScalar(Math.max(0,b.userData.life*1.4));if(b.userData.life>0)return true;drop(b);return false});
+ shake=Math.max(0,shake-dt);
+ const sh=cfg.shake&&!paused?shake:0;cam.position.x=Math.cos(angle)*.6+(Math.random()-.5)*sh;cam.position.y=Math.sin(angle)*.6+(Math.random()-.5)*sh;
+ if(cfg.skin>3)orb.material.color.copy(col(t*(cfg.skin===5?.6:.15)));
+ if(typeof fx==='function')fx(dt);
+ ren.render(scene,cam);requestAnimationFrame(loop)}
+// name, orb color, cage color, label, best score needed
+const skins=[['Classic',0xffffff,0xffd23f,'',0],['67',0xff3d9a,0x3df5ff,'67',0],['Skull',0x222233,0x9dff3d,'💀',67],['Fire',0xff5a1f,0xffd23f,'🔥',150],['Galaxy',0x7b4dff,0xffffff,'',350],['Rainbow',0xffffff,0xffffff,'',700]];
+const face=new THREE.Sprite(new THREE.SpriteMaterial({depthTest:false}));face.scale.set(1.25,1.25,1);orb.add(face);
+function wear(){const [,c,cage,label]=skins[cfg.skin]||skins[0];build(cfg.skin);orb.material.color.set(c);orb.children[0].material.color.set(cage);
+ face.visible=!!label;if(face.material.map)face.material.map.dispose();
+ if(label){const cv=document.createElement('canvas');cv.width=cv.height=128;const x=cv.getContext('2d');x.font='700 76px Fredoka,system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.lineWidth=10;x.strokeStyle='#16083a';x.strokeText(label,64,70);x.fillStyle='#fff';x.fillText(label,64,70);face.material.map=new THREE.CanvasTexture(cv);face.material.needsUpdate=true}}
+// each skin gets its own 3D parts and a glowing trail
+const deco=new THREE.Group();scene.add(deco);
+const trails=[[0xffffff],[0xff3d9a,0x3df5ff],[0x9dff3d,0x7b2bd6],[0xff3d1a,0xff9a1f,0xffd23f],[0x7b4dff,0x3df5ff,0xffffff],null];
+let spin=[],bob=[],puff=0;
+function part(geo,color,x=0,y=0,z=0,wire=false){const m=new THREE.Mesh(geo,basic({color,wireframe:wire}));m.position.set(x,y,z);deco.add(m);return m}
+function ring(color,r,tx,speed){const m=part(new THREE.TorusGeometry(r,.05,8,40),color);m.rotation.x=tx;spin.push([m,speed]);return m}
+function build(i){[...deco.children].forEach(c=>{deco.remove(c);c.geometry.dispose();c.material.dispose()});spin=[];bob=[];
+ if(i===1){ring(0x3df5ff,.9,1.2,3);ring(0xff3d9a,1.05,-1,-2);[-1,1].forEach(s=>bob.push([part(new THREE.BoxGeometry(.3,.3,.3),0xffd23f,s*.95,0,0),s]))}
+ if(i===2){[-1,1].forEach(s=>{part(new THREE.ConeGeometry(.16,.7,8),0x9dff3d,s*.42,.55,0).rotation.z=-s*.6});ring(0x7b2bd6,.95,1.4,4)}
+ if(i===3){for(let k=0;k<9;k++){const a=k/9*TAU,m=part(new THREE.ConeGeometry(.14,.75,6),k%2?0xff9a1f:0xffd23f,Math.cos(a)*.65,Math.sin(a)*.65,0);m.rotation.z=a-Math.PI/2;bob.push([m,0,k])}}
+ if(i===4){ring(0x3df5ff,1,1.25,1);ring(0xb08cff,1.2,1.25,-1);for(let k=0;k<3;k++)bob.push([part(new THREE.IcosahedronGeometry(.14,0),0xffffff),2,k])}
+ if(i===5){ring(0xffd23f,.55,1.45,2).position.y=.7;for(let k=0;k<5;k++)part(new THREE.ConeGeometry(.11,.4,6),0xffd23f,(k-2)*.22,.92-Math.abs(k-2)*.04,0);ring(0xffffff,1.05,.6,3);ring(0xff3d9a,1.05,-.6,-3)}}
+function fx(dt){deco.position.copy(orb.position);
+ spin.forEach(([m,s])=>{m.rotation.z+=s*dt;m.rotation.y+=s*dt*.3});
+ bob.forEach(([m,s,k])=>{if(s===2){const a=t*3+k*TAU/3;m.position.set(Math.cos(a)*1.1,Math.sin(a)*.45,Math.sin(a)*.8)}else if(s)m.position.y=Math.sin(t*8)*.45*s;else m.scale.y=1+Math.sin(t*18+k*2)*.35});
+ puff+=dt;if(paused||puff<.035||bits.length>120)return;puff=0;
+ const cs=trails[cfg.skin],m=new THREE.Mesh(new THREE.OctahedronGeometry(.22),basic({color:cs?cs[Math.random()*cs.length|0]:col(t)}));
+ m.position.copy(orb.position);m.userData={v:new THREE.Vector3((Math.random()-.5)*1.5,(Math.random()-.5)*1.5,9),life:.55};scene.add(m);bits.push(m)}
+function panel(){
+ [['music','Music'],['sfx','Sound effects'],['vib','Vibration'],['shake','Screen shake']].forEach(([k,n])=>{const b=$('s-'+k);b.textContent=n+(cfg[k]?' on':' off');b.setAttribute('aria-pressed',cfg[k]);b.onclick=()=>{cfg[k]=!cfg[k];save();panel()}});
+ $('skins').replaceChildren(...skins.map((s,i)=>{const b=document.createElement('button');b.disabled=best<s[4];b.textContent=b.disabled?s[0]+' (score '+s[4]+')':s[0];b.setAttribute('aria-pressed',cfg.skin===i);b.onclick=()=>{cfg.skin=i;save();wear();panel()};return b}))}
+$('gear').onclick=()=>{audio();paused=true;held.clear();dir=0;panel();$('panel').style.display='block'};
+$('open').onclick=$('gear').onclick;
+$('resume').onclick=()=>{paused=false;$('panel').style.display='none'};
+$('quit').onclick=start;
+wear();hud();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
