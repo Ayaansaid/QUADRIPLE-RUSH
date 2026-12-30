@@ -1,4 +1,4 @@
-# 🎮 PRISM RUSH
+# 🎮 RAZERS RUSH
 
 ### ⚡ A colorful arcade game of precision, reflexes and speed!
 
