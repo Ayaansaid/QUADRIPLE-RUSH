@@ -1,12 +1,12 @@
+<!doctype html>
+<html lang="en">
 <head>
-    <script async
-    src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9636943776560997"
-    crossorigin="anonymous"></script>
 
-    <meta charset="utf-8">
-    <title>Prism Rush</title>
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=YOUR_CLIENT_ID"
+     crossorigin="anonymous"></script>
+
+    <!-- Your existing code -->
 </head>
-
 <meta charset="utf-8">
 <title>Prism Rush</title>
 <meta name="ayaan:search" content="Prism Rush is a colorful 3D tunnel arcade game. The player spins a glowing orb through gaps in oncoming walls, chaining perfect passes for combo points. Neon rainbow look, playable by touch or arrow keys.">
@@ -31,7 +31,8 @@ h1,h2,#score,#pop{font-family:Bungee,Fredoka,system-ui,sans-serif;font-weight:40
 #menu h1{color:#fff;-webkit-text-stroke:2px #16083a;text-shadow:0 0 18px #3df5ff,0 5px 0 #ff3d9a,0 10px 0 #5b2bd6}
 h2{color:var(--sun);text-shadow:0 4px 0 var(--pink)}
 #menu p{font-size:22px;font-weight:700;line-height:1.35;text-shadow:0 2px 8px #000}
-#open{margin-bottom:18px}
+#menu button{min-width:240px;margin-top:14px}
+.alt{background:#5b4a86;color:#fff;box-shadow:0 6px 0 #352660}
 #panel{position:fixed;inset:0;z-index:4;display:none;overflow:auto;touch-action:pan-y;background:rgba(22,8,58,.96);text-align:center;padding:calc(env(safe-area-inset-top,0px) + 24px) 20px 30px}
 #panel h2{margin:12px 0}
 .row{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;max-width:420px;margin:0 auto 18px}
@@ -44,19 +45,26 @@ h2{color:var(--sun);text-shadow:0 4px 0 var(--pink)}
 <body>
 <div id="hud"><div><div id="score">0</div><div id="combo"></div></div><div id="best"></div></div>
 <div id="pop"></div>
-<button id="gear">Menu</button>
+<button id="gear">Pause</button>
 <div id="panel">
-<h2>Settings</h2>
+<div id="sec-set">
+<h2 id="hset">Settings</h2>
 <div class="row"><button id="s-music"></button><button id="s-sfx"></button><button id="s-vib"></button><button id="s-shake"></button></div>
+<p id="lock" style="display:none;margin:0 auto 18px">Skins can only be changed from the main menu.</p>
+</div>
+<div id="sec-skin">
 <h2>Skins</h2>
 <div class="row" id="skins"></div>
-<div class="row"><button id="resume">Back</button><button id="quit">Restart</button></div>
+</div>
+<div class="row"><button id="resume">Back</button><button id="quit">Restart</button><button id="home">Main menu</button></div>
 </div>
 <div id="menu">
 <h1 id="title">Prism<br>Rush</h1>
 <p id="msg">Spin. Dodge. Shine.<br>Hold left or right (or use arrow keys) to fly through the gaps.<br>Legend challenge: score 67,000.</p>
-<button id="open">Menu and skins</button>
 <button id="play">Play</button>
+<button id="open-skins" class="alt">Skins</button>
+<button id="open-set" class="alt">Settings</button>
+<button id="back" class="alt" style="display:none">Back</button>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -116,16 +124,16 @@ function start(){
 function end(){
  on=false;$('gear').style.display='none';shake=.6;if(cfg.vib&&navigator.vibrate)navigator.vibrate(150);overAt=performance.now();burst(0xff3d9a,50);beep(90,.5,'sawtooth');
  const rec=score>best;if(rec){best=score;try{localStorage.setItem('prism-best',best)}catch(e){}}
- hud();$('title').innerHTML=rec?'New<br>record!':'Smashed!';
- $('msg').textContent=score+' points, '+passed+' walls cleared. '+(rec?'You’re on fire. Go even higher!':'Just '+(best-score+1)+' more to beat your record!')+(best>=GOAL?' You are a Legend.':' Legend score: 67,000.');
- $('play').textContent='Play again';setTimeout(()=>{if(!on)$('menu').style.display='flex'},600)}
+ hud();$('title').innerHTML='Smashed!';
+ $('msg').textContent=(rec?'New record! ':'')+score+' points, '+passed+' walls cleared. '+(rec?'You’re on fire. Go even higher!':'Just '+(best-score+1)+' more to beat your record!')+(best>=GOAL?' You are a Legend.':' Legend score: 67,000.');
+ $('play').textContent='Play again';$('open-skins').style.display=$('open-set').style.display='none';$('back').style.display='';setTimeout(()=>{if(!on)$('menu').style.display='flex'},600)}
 $('play').onclick=start;
 const held=new Map();
 const steer=()=>{dir=[...held.values()].pop()||0};
 addEventListener('pointerdown',e=>{if(on&&!paused&&e.target.tagName!=='BUTTON'){held.set(e.pointerId,e.clientX<innerWidth/2?-1:1);steer()}});
 ['pointerup','pointercancel'].forEach(n=>addEventListener(n,e=>{held.delete(e.pointerId);steer()}));
 const keys={ArrowLeft:-1,a:-1,ArrowRight:1,d:1};
-addEventListener('keydown',e=>{if(keys[e.key]){held.set(e.key,keys[e.key]);steer()}else if((e.key===' '||e.key==='Enter')&&!on&&!paused&&performance.now()-overAt>700&&e.target.tagName!=='BUTTON')start()});
+addEventListener('keydown',e=>{if(keys[e.key]){held.set(e.key,keys[e.key]);steer()}else if((e.key===' '||e.key==='Enter')&&!on&&!paused&&$('menu').style.display!=='none'&&performance.now()-overAt>700&&e.target.tagName!=='BUTTON')start()});
 addEventListener('keyup',e=>{held.delete(e.key);steer()});
 addEventListener('blur',()=>{held.clear();dir=0});
 
@@ -182,13 +190,20 @@ function fx(dt){deco.position.copy(orb.position);
  const cs=trails[cfg.skin],m=new THREE.Mesh(new THREE.OctahedronGeometry(.22),basic({color:cs?cs[Math.random()*cs.length|0]:col(t)}));
  m.position.copy(orb.position);m.userData={v:new THREE.Vector3((Math.random()-.5)*1.5,(Math.random()-.5)*1.5,9),life:.55};scene.add(m);bits.push(m)}
 function panel(){
+ $('resume').textContent=on?'Resume':'Back';$('quit').style.display=$('home').style.display=on?'':'none';$('hset').textContent=on?'Paused':'Settings';$('lock').style.display=on?'block':'none';
  [['music','Music'],['sfx','Sound effects'],['vib','Vibration'],['shake','Screen shake']].forEach(([k,n])=>{const b=$('s-'+k);b.textContent=n+(cfg[k]?' on':' off');b.setAttribute('aria-pressed',cfg[k]);b.onclick=()=>{cfg[k]=!cfg[k];save();panel()}});
  $('skins').replaceChildren(...skins.map((s,i)=>{const b=document.createElement('button');b.disabled=best<s[4];b.textContent=b.disabled?s[0]+' (score '+s[4]+')':s[0];b.setAttribute('aria-pressed',cfg.skin===i);b.onclick=()=>{cfg.skin=i;save();wear();panel()};return b}))}
-$('gear').onclick=()=>{audio();paused=true;held.clear();dir=0;panel();$('panel').style.display='block'};
-$('open').onclick=$('gear').onclick;
-$('resume').onclick=()=>{paused=false;$('panel').style.display='none'};
-$('quit').onclick=start;
+const HOME='Spin. Dodge. Shine.<br>Hold left or right (or use arrow keys) to fly through the gaps.<br>Legend challenge: score 67,000.';
+function openPanel(m){audio();if(on){paused=true;held.clear();dir=0}$('sec-skin').style.display=m==='skins'?'block':'none';$('sec-set').style.display=m==='skins'?'none':'block';panel();$('menu').style.display='none';$('panel').style.display='block'}
+function closePanel(){$('panel').style.display='none';if(on)paused=false;else $('menu').style.display='flex'}
+function toMenu(){on=false;paused=false;walls.forEach(drop);walls=[];$('panel').style.display='none';$('gear').style.display='none';$('title').innerHTML='Prism<br>Rush';$('msg').innerHTML=HOME;$('play').textContent='Play';$('open-skins').style.display=$('open-set').style.display='';$('back').style.display='none';$('menu').style.display='flex'}
+$('gear').onclick=()=>openPanel('settings');
+$('open-skins').onclick=()=>openPanel('skins');$('open-set').onclick=()=>openPanel('settings');
+$('resume').onclick=closePanel;
+$('quit').onclick=start;$('back').onclick=toMenu;$('home').onclick=toMenu;
+addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='p'||e.key==='P'){if($('panel').style.display==='block'){if(on)closePanel()}else if(on)openPanel('settings')}});
 wear();hud();requestAnimationFrame(loop);
 </script>
 </body>
 </html>
+
